@@ -55,3 +55,37 @@ void execute(const std::vector<uint32_t>& bytecode) {
 * `TypeTag` гарантирует безопасную интерпретацию содержимого `union` на уровне логики виртуальной машины.
 * При записи в регистр VM одновременно обновляет `TypeTag` и соответствующее поле `Payload`.
 * При чтении VM проверяет `TypeTag` и извлекает данные из соответствующего представления `Payload` без дополнительных преобразований памяти.
+
+
+# KHAL-VM: Диспетчеризация инструкций и строгая система типов
+
+## 1. Механизм диспетчеризации (Switch-Dispatch)
+Передача управления в `execute()` реализована через классический прозрачный цикл с конструкцией `switch(opcode)` по принципу Бритвы Оккама:
+
+```cpp
+void execute(const std::vector<uint32_t>& bytecode) {
+    size_t ip = 0;
+    
+    while (ip < bytecode.size()) {
+        uint32_t opcode = bytecode[ip];
+        
+        switch (opcode) {
+            case OP_ADD: {
+                uint32_t dst = bytecode[ip + 1];
+                uint32_t src = bytecode[ip + 2];
+                
+                // Проверка Харперовского инварианта типов
+                if (R[dst].tag != R[src].tag) {
+                    this->state = VM_ERROR_TYPE_MISMATCH;
+                    return;
+                }
+                
+                // Выполнение чистой операции
+                execute_add(R[dst], R[src]);
+                ip += 3; // Advance
+                break;
+            }
+            // ... остальные обработчики инструкций
+        }
+    }
+}
